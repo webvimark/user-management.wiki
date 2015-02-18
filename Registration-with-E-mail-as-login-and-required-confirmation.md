@@ -127,6 +127,7 @@ class CustomRegistrationForm extends Model
 ```
 
 2. In your config file in _modules_ section
+--
 
 ```php
 'user-management' => [
