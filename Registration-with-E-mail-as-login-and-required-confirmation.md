@@ -125,3 +125,18 @@ class CustomRegistrationForm extends Model
 	}
 } 
 ```
+
+2. In your config file in _modules_ section
+
+```php
+'user-management' => [
+		...
+
+		'registrationFormClass'=>'app\models\CustomRegistrationForm',
+
+		...
+	],
+```
+
+3. Create theme for registration view
+--
