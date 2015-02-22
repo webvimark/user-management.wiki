@@ -278,3 +278,6 @@ $this->params['breadcrumbs'][] = $this->title;
 </div>
 
 ```
+
+6) Done :)
+--
