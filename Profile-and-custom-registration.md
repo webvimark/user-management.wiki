@@ -1,15 +1,13 @@
 Let's say you want to have profile for your users with following fields
 
 ```php
-age: integer,
-pet: string,
-favorite_food: string,
+name: string,
+info: text,
 
 ```
 
 stored in "user_profile" table. 
 
-Also you want user on registration write they age + age should be bigger than 18 (yep, we'll create porno site :8ball:  )
 
 1) Create migration
 --
@@ -21,21 +19,27 @@ Do not forget to add foreign key for "user" table
 
 use yii\db\Migration;
 
-class m150203_154807_create_user_profile extends Migration
+class m150219_211721_create_user_profile extends Migration
 {
 	public function safeUp()
 	{
-		$this->createTable('user_profile', array(
+		$tableOptions = null;
+		if ( $this->db->driverName === 'mysql' )
+		{
+			$tableOptions = 'CHARACTER SET utf8 COLLATE utf8_general_ci ENGINE=InnoDB';
+		}
+
+		$this->createTable('user_profile', [
 			'id'      => 'pk',
 			'user_id' => 'int',
 
-			'age'           => 'int not null',
-			'pet_name'      => 'string not null',
-			'favorite_food' => 'string not null',
+			'name'    => 'string',
+			'info'    => 'text',
 
 			'created_at' => 'int',
 			'updated_at' => 'int',
-		));
+		], $tableOptions);
+
 
 		$this->addForeignKey('fk_user_profile_user_id', 'user_profile', 'user_id', 'user', 'id', 'CASCADE', 'CASCADE');
 	}
@@ -43,11 +47,11 @@ class m150203_154807_create_user_profile extends Migration
 	public function safeDown()
 	{
 		$this->dropForeignKey('fk_user_profile_user_id', 'user_profile');
-		
-		$this->dropTable('user_profile');
 
+		$this->dropTable('user_profile');
 	}
 }
+
 
 ```
 
@@ -68,9 +72,8 @@ use yii\behaviors\TimestampBehavior;
  *
  * @property integer $id
  * @property integer $user_id
- * @property integer $age
- * @property string $pet_name
- * @property string $favorite_food
+ * @property string $name
+ * @property string $info
  * @property integer $created_at
  * @property integer $updated_at
  *
@@ -102,10 +105,10 @@ class UserProfile extends \yii\db\ActiveRecord
 	public function rules()
 	{
 		return [
-			[['user_id', 'age'], 'integer'],
-			[['age', 'pet_name', 'favorite_food'], 'required'],
-			[['pet_name', 'favorite_food'], 'string', 'max' => 255],
-			[['pet_name', 'favorite_food'], 'trim']
+			[['user_id'], 'integer'],
+			[['info'], 'string'],
+			[['name'], 'string', 'max' => 255],
+			[['name'], 'trim']
 		];
 	}
 
@@ -115,13 +118,12 @@ class UserProfile extends \yii\db\ActiveRecord
 	public function attributeLabels()
 	{
 		return [
-			'id' => 'ID',
-			'user_id' => 'User ID',
-			'age' => 'Age',
-			'pet_name' => 'Pet Name',
-			'favorite_food' => 'Favorite Food',
-			'created_at' => 'Created',
-			'updated_at' => 'Updated',
+			'id' => Yii::t('app', 'ID'),
+			'user_id' => Yii::t('app', 'User'),
+			'name' => Yii::t('app', 'Name'),
+			'info' => Yii::t('app', 'Info'),
+			'created_at' => Yii::t('app', 'Created'),
+			'updated_at' => Yii::t('app', 'Updated'),
 		];
 	}
 
@@ -134,7 +136,84 @@ class UserProfile extends \yii\db\ActiveRecord
 	}
 }
 
+
 ```
 
-3) To be continued...
+3) Create custom RegistrationForm class
 --
+
+Let's name it *RegistrationFormWithProfile*
+
+```php
+<?php
+
+namespace app\models;
+
+
+use webvimark\modules\UserManagement\models\forms\RegistrationForm;
+use webvimark\modules\UserManagement\models\User;
+use webvimark\modules\UserManagement\UserManagementModule;
+use yii\helpers\ArrayHelper;
+use Yii;
+
+class RegistrationFormWithProfile extends RegistrationForm
+{
+	public $name;
+	public $info;
+
+	/**
+	 * @return array
+	 */
+	public function rules()
+	{
+		return ArrayHelper::merge(parent::rules(), [
+			[['name', 'info'], 'required'],
+			[['info'], 'string'],
+			[['name'], 'string', 'max' => 255],
+			[['name', 'info'], 'trim'],
+			[['name', 'info'], 'purgeXSS'],
+		]);
+	}
+
+	/**
+	 * @return array
+	 */
+	public function attributeLabels()
+	{
+		return ArrayHelper::merge(parent::attributeLabels(), [
+			'name'=>Yii::t('app', 'Name'),
+			'info'=>Yii::t('app', 'Info'),
+		]);
+	}
+
+
+	/**
+	 * Look in parent class for details
+	 *
+	 * @param User $user
+	 */
+	protected function saveProfile($user)
+	{
+		$model = new UserProfile();
+
+		$model->user_id = $user->id;
+
+		$model->name = $this->name;
+		$model->info = $this->info;
+
+		$model->save(false);
+	}
+}
+```
+
+4) In module config
+
+```php
+	'user-management' => [
+                ...
+
+		'registrationFormClass' => 'app\models\RegistrationFormWithProfile',
+
+                ...
+	],
+```
